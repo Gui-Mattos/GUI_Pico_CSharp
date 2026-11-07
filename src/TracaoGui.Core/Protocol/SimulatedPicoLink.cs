@@ -654,21 +654,21 @@ public sealed class SimulatedPicoLink : IPicoLink
                     }
 
                     _calMassSel = g;
-                    _calMassSet = true;
-                    _calZeroOk = false;
-                    Say($"massa de calibracao: {g} g. Proximo: retire toda a carga e envie 'cal zero'");
+                    _calMassSet = true;   // como no firmware v0.6.2: não apaga o zero
+                    Say(_calZeroOk ? $"massa de calibracao: {g} g. Proximo: com essa carga aplicada, envie 'cal span'"
+                                   : $"massa de calibracao: {g} g. Proximo: retire toda a carga e envie 'cal zero'");
                     break;
-                case ("cal", "zero") when _calMassSet:
+                case ("cal", "zero"):
                 case ("cal", "span") when _calMassSet && _calZeroOk:
                     _calBusy = tok[1];
                     _calStart = _t;
                     Say("capturando 160 amostras, mantenha a celula parada...");
                     break;
-                case ("cal", "zero"):
-                    Say("recusado: escolha a massa antes, com 'cal mass <valor>'");
+                case ("cal", "span") when !_calZeroOk:
+                    Say("recusado: capture antes o zero, sem carga ('cal zero')");
                     break;
                 case ("cal", "span"):
-                    Say("recusado: faca antes 'cal mass' e 'cal zero'");
+                    Say("recusado: informe antes a massa ou a forca de referencia aplicada ('cal mass <valor>', ex.: 12.345kg)");
                     break;
                 case ("cal", "abort"):
                     _calBusy = null;
@@ -761,7 +761,9 @@ public sealed class SimulatedPicoLink : IPicoLink
         {
             _calZero = raw;
             _calZeroOk = true;
-            lines.Add($"zero = {raw} contagens. Coloque a massa de {_calMassSel} g e envie 'cal span'");
+            lines.Add(_calMassSet
+                ? $"zero = {raw} contagens. Aplique a carga de {_calMassSel} g (ou corrija com 'cal mass') e envie 'cal span'"
+                : $"zero = {raw} contagens. Aplique a carga, informe o valor com 'cal mass <valor>' e envie 'cal span'");
         }
         else
         {

@@ -40,7 +40,7 @@ public sealed class CalibrationViewModel : ObservableObject
         ApplyCapacityCommand = new RelayCommand(() => Cal($"cap {Kg(CapacityInput)}kg"), () => CanChange && Kg(CapacityInput) != null);
         ApplyRateCommand = new RelayCommand(() => Cal($"rate {RateInput}"), () => CanChange);
         SetMassCommand = new RelayCommand(() => Cal($"cal mass {Kg(MassInput)}kg"), () => CanChange && Kg(MassInput) != null);
-        ZeroCommand = new RelayCommand(() => Cal("cal zero"), () => CanChange && _info is { MassSet: true });
+        ZeroCommand = new RelayCommand(() => Cal("cal zero"), () => CanChange && _info != null);
         SpanCommand = new RelayCommand(() => Cal("cal span"), () => CanChange && _info is { MassSet: true, ZeroDone: true });
         AbortCommand = new RelayCommand(() => Cal("cal abort"), () => IsUnlocked && IsConnected && Capturing);
         SaveCommand = new RelayCommand(Save, () => CanChange);
@@ -198,12 +198,43 @@ public sealed class CalibrationViewModel : ObservableObject
         set => Set(ref _rateInput, value);
     }
 
-    private string _massInput = "20";
+    private string _massInput = "";
     public string MassInput
     {
         get => _massInput;
         set => Set(ref _massInput, value);
     }
+
+    // ------------------------------------------------------------------------------------------------ jog
+
+    /// <summary>Velocidades lentas: a corrente com a célula de referência é muito rígida (pouco curso, muita força).</summary>
+    public double[] JogSpeeds { get; } = { 1, 2, 5, 10, 20, 50 };
+
+    private double _jogSpeed = 2;
+    public double JogSpeed
+    {
+        get => _jogSpeed;
+        set => Set(ref _jogSpeed, value);
+    }
+
+    private string _jogLimitInput = "25";
+    /// <summary>Limite do jog afastando, em kgf. A sobrecarga da Pico é 5/6 da capacidade (30 kgf para 36 kg).</summary>
+    public string JogLimitInput
+    {
+        get => _jogLimitInput;
+        set
+        {
+            if (Set(ref _jogLimitInput, value))
+            {
+                OnPropertyChanged(nameof(JogLimitText));
+            }
+        }
+    }
+
+    /// <summary>Limite em N, ou null se o texto for inválido (o jog afastando fica bloqueado pela tela).</summary>
+    public double? JogLimitN => Kg(JogLimitInput) is string kg ? double.Parse(kg, CultureInfo.InvariantCulture) * 9.80665 : null;
+
+    public string JogLimitText => JogLimitN is double n ? $"para sozinho em {n:F0} N" : "limite inválido: afastar fica bloqueado";
 
     /// <summary>Texto em kg (vírgula ou ponto) → "20" ou "2.5" para o firmware; null se inválido.</summary>
     private static string? Kg(string? text)
@@ -325,11 +356,11 @@ public sealed class CalibrationViewModel : ObservableObject
         }
 
         StepHint = m.Busy != null ? "Não toque no aparelho até terminar a captura."
-            : m.Unsaved ? "Confira a leitura com uma massa conhecida e clique em \"Gravar na Pico\"."
-            : !m.MassSet ? "1) Escolha a massa de calibração e clique em \"Definir\"."
-            : !m.ZeroDone ? "2) Deixe só o porta-pesos (sem as massas) e clique em \"Capturar zero\"."
-            : $"3) Pendure as massas ({m.MassSelectedG / 1000.0:0.###} kg) e clique em \"Capturar massa\".";
-        MassSelectedText = m.MassSet ? $"definida: {m.MassSelectedG / 1000.0:0.###} kg" : "não definida";
+            : m.Unsaved ? "Confira a leitura com a referência e clique em \"Gravar na Pico\"."
+            : !m.ZeroDone ? "1) Sem carga na célula (corrente frouxa), clique em \"Capturar zero\"."
+            : !m.MassSet ? "2) Aplique a carga com o jog. 3) Leia o indicador e digite o valor em \"Valor de referência\"."
+            : $"4) Confira se o indicador ainda mostra {m.MassSelectedG / 1000.0:0.###} kgf e clique em \"Capturar carga\".";
+        MassSelectedText = m.MassSet ? $"definido: {m.MassSelectedG / 1000.0:0.###} kgf" : "não definido";
         ZeroDoneText = m.ZeroDone ? "zero capturado" : "";
     }
 

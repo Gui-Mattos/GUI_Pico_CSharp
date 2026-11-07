@@ -707,17 +707,33 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Botão de jog pressionado (segurar). Chamado pela tela.</summary>
-    public void JogStart(int direction)
+    public void JogStart(int direction) => JogStart(direction, null, null);
+
+    /// <summary>
+    /// Jog com velocidade própria e limite de força (guia Calibração: célula de referência entre as garras, corrente
+    /// muito rígida). Afastando, o jog para sozinho quando a força passa de <paramref name="limitN"/>.
+    /// </summary>
+    public void JogStart(int direction, double? speed, double? limitN)
     {
         if (_session == null || !CanJog)
         {
             return;
         }
 
-        var v = State == 8 ? Math.Min(JogSpeed, FaultJogMax) : JogSpeed;
+        _jogLimitN = direction > 0 ? limitN : null;
+        if (_jogLimitN is double lim && _lastForce is double f && f >= lim)
+        {
+            ShowToast($"Força acima do limite do jog ({lim:F1} N): só é possível aproximar.", Tone.Warn);
+            return;
+        }
+
+        var wanted = speed ?? JogSpeed;
+        var v = State == 8 ? Math.Min(wanted, FaultJogMax) : wanted;
         _session.StartJog(direction, v);
         IsJogging = true;
     }
+
+    private double? _jogLimitN;
 
     /// <summary>Botão solto, ponteiro saiu, janela perdeu o foco: sempre para.</summary>
     public void JogStop()
@@ -729,6 +745,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _session?.StopJog();
         IsJogging = false;
+        _jogLimitN = null;
     }
 
     // ======================================================================== conexão
@@ -995,6 +1012,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _lastForce = s.ForceN;
         _lastRaw = s.Raw;
+        if (IsJogging && _jogLimitN is double lim && s.ForceN is double fj && fj >= lim)
+        {
+            JogStop();
+            ShowToast($"Jog parado: força de {fj:F1} N passou do limite de {lim:F1} N.", Tone.Warn);
+        }
+
         if (_testActive && s.DMm is double d && s.ForceN is double f)
         {
             _curveMm.Add(new CurvePoint(d, f, s.Raw, s.TimeUs));

@@ -82,7 +82,62 @@
                                     Command="{Binding ApplyRateCommand}" />
                         </Grid>
 
-                        <TextBlock Style="{StaticResource StepTitle}" Text="1 · Massa de calibração" />
+                        <TextBlock Style="{StaticResource StepTitle}" Text="1 · Zero (sem carga)" />
+                        <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Content="Capturar zero"
+                                Command="{Binding ZeroCommand}"
+                                ToolTip="Célula de referência montada, corrente frouxa (força zero)" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Text="{Binding ZeroDoneText}" />
+
+                        <TextBlock Style="{StaticResource StepTitle}" Text="2 · Aplicar a carga (jog)" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Margin="0" ItemsSource="{Binding JogSpeeds}" SelectedItem="{Binding JogSpeed, Mode=TwoWay}"
+                                      ItemStringFormat="{}{0} mm/min" ToolTip="Velocidade do jog. Comece devagar: a corrente é rígida." />
+                            <Grid Grid.Column="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="até" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource InkSubtleBrush}" />
+                                <TextBox Grid.Column="1" Margin="0" Text="{Binding JogLimitInput, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Afastando, o jog para sozinho nesta força (kgf). Sobrecarga da Pico: 30 kgf." />
+                                <TextBlock Grid.Column="2" Text="kgf" VerticalAlignment="Center" Margin="6,0,0,0"
+                                           Foreground="{StaticResource InkSubtleBrush}" />
+                            </Grid>
+                        </Grid>
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="CalJogMinus" Style="{StaticResource JogButton}" Focusable="False" Stylus.IsPressAndHoldEnabled="False"
+                                    IsEnabled="{Binding DataContext.CanJog, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Tag="-1" ToolTip="Segure para aproximar as garras (alivia a carga)"
+                                    PreviewMouseLeftButtonDown="Jog_Down" PreviewMouseLeftButtonUp="Jog_Up"
+                                    LostMouseCapture="Jog_Lost" MouseLeave="Jog_Lost" IsEnabledChanged="Jog_EnabledChanged"
+                                    PreviewTouchDown="Jog_TouchDown" PreviewTouchUp="Jog_TouchUp" LostTouchCapture="Jog_LostTouch">
+                                <TextBlock Text="◀  Aliviar" />
+                            </Button>
+                            <Button x:Name="CalJogPlus" Grid.Column="2" Style="{StaticResource JogButton}" Focusable="False"
+                                    Stylus.IsPressAndHoldEnabled="False"
+                                    IsEnabled="{Binding DataContext.CanJog, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Tag="1" ToolTip="Segure para afastar as garras (aumenta a carga)"
+                                    PreviewMouseLeftButtonDown="Jog_Down" PreviewMouseLeftButtonUp="Jog_Up"
+                                    LostMouseCapture="Jog_Lost" MouseLeave="Jog_Lost" IsEnabledChanged="Jog_EnabledChanged"
+                                    PreviewTouchDown="Jog_TouchDown" PreviewTouchUp="Jog_TouchUp" LostTouchCapture="Jog_LostTouch">
+                                <TextBlock Text="Carregar  ▶" />
+                            </Button>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Text="{Binding JogLimitText, StringFormat='Segure para mover; soltar para. Carregar {0}.'}" />
+
+                        <TextBlock Style="{StaticResource StepTitle}" Text="3 · Valor de referência (indicador)" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -91,29 +146,24 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBox Margin="0" Text="{Binding MassInput, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTip="Só as massas acrescentadas (o porta-pesos entra no zero). Mínimo: 10 % da capacidade." />
-                            <TextBlock Grid.Column="1" Text="kg" Margin="8,0,0,0" VerticalAlignment="Center"
+                                     ToolTip="Força lida no indicador da célula de referência, com a carga aplicada. Mínimo: 10 % da capacidade (3,6 kgf)." />
+                            <TextBlock Grid.Column="1" Text="kgf" Margin="8,0,0,0" VerticalAlignment="Center"
                                        Foreground="{StaticResource InkSubtleBrush}" />
                             <Button Grid.Column="3" Style="{StaticResource SecondaryButton}" Content="Definir"
                                     Command="{Binding SetMassCommand}" />
                         </Grid>
                         <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Text="{Binding MassSelectedText}" />
 
-                        <TextBlock Style="{StaticResource StepTitle}" Text="2 · Zero (só o porta-pesos)" />
-                        <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Content="Capturar zero"
-                                Command="{Binding ZeroCommand}" />
-                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Text="{Binding ZeroDoneText}" />
-
-                        <TextBlock Style="{StaticResource StepTitle}" Text="3 · Massa pendurada" />
-                        <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Content="Capturar massa"
-                                Command="{Binding SpanCommand}" />
+                        <TextBlock Style="{StaticResource StepTitle}" Text="4 · Capturar a carga" />
+                        <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Content="Capturar carga"
+                                Command="{Binding SpanCommand}" ToolTip="Mantenha a carga parada durante a captura (cerca de 2 s)" />
 
                         <TextBlock Margin="0,12,0,4" Text="{Binding CaptureText}" Foreground="{StaticResource AccentBrush}" />
-                        <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding CaptureProgress}" />
+                        <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding CaptureProgress, Mode=OneWay}" />
                         <Button Margin="0,8,0,0" Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
                                 Content="Cancelar captura" Command="{Binding AbortCommand}" />
 
-                        <TextBlock Style="{StaticResource StepTitle}" Text="4 · Gravar" />
+                        <TextBlock Style="{StaticResource StepTitle}" Text="5 · Gravar" />
                         <Border Margin="0,0,0,8" Padding="10,8" CornerRadius="8" Background="{StaticResource WarnSoftBrush}"
                                 Visibility="{Binding UnsavedVisible, Converter={StaticResource BoolVis}}">
                             <TextBlock TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}"
@@ -132,7 +182,7 @@
                         <Button Style="{StaticResource DangerButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
                                 Content="Apagar calibração…" Command="{Binding EraseCommand}" />
                         <TextBlock Style="{StaticResource Muted}" Margin="0,10,0,0" TextWrapping="Wrap"
-                                   Text="Comandos só com a máquina parada e fora de ensaio. Monte o cabo e a polia alinhados com o eixo de tração; a massa puxa no mesmo sentido do ensaio." />
+                                   Text="Comandos só com a máquina parada e fora de ensaio. O jog precisa da máquina referenciada (PRONTO). Célula de referência alinhada com o eixo de tração." />
                     </StackPanel>
                 </Border>
             </ScrollViewer>

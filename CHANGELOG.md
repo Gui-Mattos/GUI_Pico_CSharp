@@ -18,6 +18,11 @@ Uma seção por versão (tag do git). Versão no `<Version>` dos projetos `Traca
   ao vivo, captura com progresso, aviso de calibração não gravada, tara, `show`, apagar com confirmação e o log só com
   os comandos e as respostas da Pico (a telemetria de texto fica de fora). **Contador de calibrações e data/hora das 3
   últimas**, lidos da flash da Pico (mensagem `cal`); o `cal save` leva a data e a hora do PC.
+- Guia Calibração com **jog** (segurar para mover, velocidades lentas de 1 a 50 mm/min e **limite de força**: afastando,
+  o jog para sozinho na força escolhida, padrão 25 kgf; acima dela só aproxima) e passos na ordem do método do usuário:
+  zero sem carga → aplicar a carga com o jog → valor de referência lido no indicador (kgf) → capturar a carga → gravar.
+- Correções: barra de progresso com ligação de um sentido (`CaptureProgress` é só leitura); rolagem do log adiada para
+  depois da atualização da lista ("ItemsControl is inconsistent with its items source").
 - Banco: esquema 2 (migração automática do 1): tabela `calibracao` (cada calibração nova vista pela GUI: número,
   data da Pico, operador, massa, zero, span, contagens/kgf, capacidade, taxa, firmware) e `ensaio.calibracao_n` (qual
   calibração valia em cada ensaio).

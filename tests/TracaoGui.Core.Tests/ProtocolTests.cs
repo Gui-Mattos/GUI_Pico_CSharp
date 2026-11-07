@@ -309,13 +309,13 @@ public class SimulatorFlowTests
         Assert.True(WaitFor(() => cal != null, 1000));
         var before = cal!.Count;
 
-        session.SendCal("cal zero");                            // sem massa: recusado em texto
-        Assert.True(WaitFor(() => text.Any(t => t.Contains("escolha a massa")), 1000));
-        session.SendCal("cal mass 20kg");
-        Assert.True(WaitFor(() => cal is { MassSet: true, MassSelectedG: 20000 }, 1000));
-        session.SendCal("cal zero");
+        session.SendCal("cal span");                            // sem zero: recusado em texto
+        Assert.True(WaitFor(() => text.Any(t => t.Contains("capture antes o zero")), 1000));
+        session.SendCal("cal zero");                            // v0.6.2: o zero vem antes do valor de referência
         Assert.True(WaitFor(() => cal?.Busy == "zero", 1000));
         Assert.True(WaitFor(() => cal is { Busy: null, ZeroDone: true }, 4000));
+        session.SendCal("cal mass 20kg");                       // valor lido no indicador com a carga aplicada
+        Assert.True(WaitFor(() => cal is { MassSet: true, MassSelectedG: 20000, ZeroDone: true }, 1000));
         session.SendCal("cal span");
         Assert.True(WaitFor(() => cal is { Busy: null, Unsaved: true }, 5000), "calibrado");
         Assert.InRange(cal!.CountsPerKgf, 41000, 42600);        // ~41782 contagens/kgf do simulador
