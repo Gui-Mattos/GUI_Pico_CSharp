@@ -1,0 +1,177 @@
+<Window x:Class="TracaoGui.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:TracaoGui.Wpf.ViewModels"
+        xmlns:views="clr-namespace:TracaoGui.Wpf.Views"
+        xmlns:conv="clr-namespace:TracaoGui.Wpf.Converters"
+        Title="Dinamômetro Industrial"
+        Width="1440" Height="900" MinWidth="1280" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource SurfaceAltBrush}"
+        FontFamily="{StaticResource UiFont}" FontSize="13.5"
+        Foreground="{StaticResource InkBrush}"
+        UseLayoutRounding="True"
+        Deactivated="Window_Deactivated"
+        Closing="Window_Closing">
+
+    <Window.Resources>
+        <conv:ToneBrushConverter x:Key="ToneBrush" />
+        <conv:BoolVisibilityConverter x:Key="BoolVis" />
+    </Window.Resources>
+
+    <Window.InputBindings>
+        <!-- Esc aborta (ensaio, referência, fixação, retorno). A emergência física continua sendo a proteção. -->
+        <KeyBinding Key="Escape" Command="{Binding AbortCommand}" />
+        <KeyBinding Key="F5" Command="{Binding RefreshPortsCommand}" />
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ================= barra superior ================= -->
+        <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="0,0,0,1" Padding="24,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- marca -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource AccentBrush}">
+                        <TextBlock Text="DI" Foreground="White" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold"
+                                   FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Dinamômetro Industrial" FontFamily="{StaticResource DisplayFont}" FontSize="16"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="Ensaio de tração de papel · ABNT NBR NM ISO 1924-2" FontSize="11.5"
+                                   Foreground="{StaticResource InkMutedBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Ensaio | Resultados -->
+                <Border Grid.Column="1" Background="{StaticResource SurfaceAltBrush}" CornerRadius="10" Padding="2"
+                        VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" GroupName="tabs" Content="Ensaio"
+                                     IsChecked="{Binding IsEnsaioTab, Mode=TwoWay}" />
+                        <RadioButton Style="{StaticResource Segment}" GroupName="tabs"
+                                     IsChecked="{Binding IsResultsTab, Mode=TwoWay}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Resultados" />
+                                <Border Margin="8,0,0,0" Padding="7,0" CornerRadius="9" Background="{StaticResource AccentSoftBrush}"
+                                        Visibility="{Binding Results.HasRows, Converter={StaticResource BoolVis}}">
+                                    <TextBlock Text="{Binding Results.Rows.Count}" FontSize="11.5" Foreground="{StaticResource AccentBrush}" />
+                                </Border>
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+
+                <!-- conexão -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <ToggleButton Style="{StaticResource DangerToggle}" Margin="0,0,14,0"
+                                  Content="Emergência (simulada)"
+                                  ToolTip="Só no simulador: aciona a parada de emergência para treinar o tratamento de falha."
+                                  IsChecked="{Binding SimEmergency, Mode=TwoWay}"
+                                  Visibility="{Binding IsSimulator, Converter={StaticResource BoolVis}}" />
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                        <Ellipse Width="8" Height="8" Fill="{Binding ConnectionTone, Converter={StaticResource ToneBrush}}" />
+                        <TextBlock Text="{Binding ConnectionText}" Margin="7,0,0,0" FontSize="12.5"
+                                   Foreground="{StaticResource InkMutedBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <ComboBox Width="150" Margin="0" VerticalAlignment="Center" ItemsSource="{Binding Ports}"
+                              SelectedItem="{Binding SelectedPort, Mode=TwoWay}" IsEnabled="{Binding CanChoosePort}"
+                              ToolTip="Porta USB da Pico (COM) ou o simulador" />
+                    <Button Style="{StaticResource GhostButton}" Content="↻" FontSize="16" Margin="4,0" Padding="10,4"
+                            Command="{Binding RefreshPortsCommand}" ToolTip="Atualizar a lista de portas (F5)" />
+                    <Button Command="{Binding ConnectCommand}" Content="{Binding ConnectText}" MinWidth="118">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ================= faixa de falha ================= -->
+        <Border Grid.Row="1" Background="{StaticResource CriticalSoftBrush}" Padding="24,10"
+                Visibility="{Binding HasFault, Converter={StaticResource BoolVis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerButton}" Content="Reconhecer falha"
+                        Command="{Binding AckCommand}" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="22" Height="22" CornerRadius="11" Background="{StaticResource CriticalBrush}">
+                        <TextBlock Text="!" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource CriticalBrush}" FontWeight="SemiBold"
+                               Text="Falha travada" />
+                    <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource InkBrush}"
+                               Text="{Binding FaultText}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource InkMutedBrush}"
+                               Text="Corrija a causa; o jog lento continua disponível no sentido que libera." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ================= conteúdo ================= -->
+        <Grid Grid.Row="2" Margin="24,20,24,4">
+            <views:EnsaioView Visibility="{Binding IsEnsaioTab, Converter={StaticResource BoolVis}}" />
+            <views:ResultadosView DataContext="{Binding Results}"
+                                  Visibility="{Binding DataContext.IsResultsTab, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVis}}" />
+
+            <!-- aviso (toast) -->
+            <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" MaxWidth="760"
+                    Background="{StaticResource InkBrush}" CornerRadius="12" Padding="16,10"
+                    Visibility="{Binding ToastVisible, Converter={StaticResource BoolVis}}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="4" Direction="270" Opacity="0.22" Color="#16181D" />
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                             Fill="{Binding ToastTone, Converter={StaticResource ToneBrush}}" />
+                    <TextBlock Margin="10,0,0,0" Text="{Binding ToastText}" Foreground="White" TextWrapping="Wrap" MaxWidth="560"
+                               VerticalAlignment="Center" />
+                    <Button Style="{StaticResource GhostButton}" Content="Ver resultados" Foreground="#AFC3E6" Margin="10,0,0,0"
+                            Command="{Binding ShowResultsCommand}"
+                            Visibility="{Binding ToastHasAction, Converter={StaticResource BoolVis}}" />
+                    <Button Style="{StaticResource GhostButton}" Content="✕" Foreground="#9AA0AA" Margin="4,0,0,0" Padding="8,4"
+                            Click="CloseToast_Click" ToolTip="Fechar" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ================= rodapé ================= -->
+        <Border Grid.Row="3" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="0,1,0,0" Padding="24,7">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding LastLogText}" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                           Foreground="{StaticResource InkSubtleBrush}" TextTrimming="CharacterEllipsis" MaxWidth="620"
+                           ToolTip="Última linha de texto (log) recebida da Pico" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding FirmwareText}" FontSize="12" Foreground="{StaticResource InkMutedBrush}" />
+                    <TextBlock Text="{Binding SamplesText}" FontSize="12" Foreground="{StaticResource InkSubtleBrush}" Margin="16,0,0,0" />
+                    <TextBlock Text="Protocolo JSON v1 · USB" FontSize="12" Foreground="{StaticResource InkSubtleBrush}" Margin="16,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

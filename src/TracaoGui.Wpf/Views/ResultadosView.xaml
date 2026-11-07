@@ -1,0 +1,181 @@
+<UserControl x:Class="TracaoGui.Wpf.Views.ResultadosView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:TracaoGui.Wpf.Converters"
+             xmlns:ctl="clr-namespace:TracaoGui.Wpf.Controls">
+
+    <UserControl.Resources>
+        <conv:ToneBrushConverter x:Key="ToneBrush" />
+        <conv:BoolVisibilityConverter x:Key="BoolVis" />
+
+        <Style x:Key="NumHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition Width="360" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===================================================== lista e curvas -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="1.25*" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Style="{StaticResource Card}" Padding="20,18,20,8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,12">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource SecondaryButton}" Content="Exportar CSV…" Command="{Binding ExportCommand}"
+                                    ToolTip="Salva a lista atual num arquivo (abre no Excel em português)" />
+                            <Button Style="{StaticResource SecondaryButton}" Content="Nova série" Margin="8,0,0,0"
+                                    Command="{Binding NewSeriesCommand}"
+                                    ToolTip="Zera a lista e a estatística na tela; os arquivos gravados continuam" />
+                            <Button Style="{StaticResource GhostButton}" Content="Abrir pasta" Margin="4,0,0,0"
+                                    Command="{Binding OpenFolderCommand}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Últimos resultados" />
+                            <TextBlock Style="{StaticResource Muted}" Text="{Binding CountText}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                              IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Nº" Binding="{Binding Number}" Width="46" />
+                            <DataGridTextColumn Header="Hora" Binding="{Binding Time}" Width="92" />
+                            <DataGridTextColumn Header="Amostra" Binding="{Binding SampleId}" Width="*" MinWidth="90" />
+                            <DataGridTextColumn Header="Operador" Binding="{Binding Operator}" Width="*" MinWidth="90" />
+                            <DataGridTextColumn Header="Dir." Binding="{Binding Direction}" Width="44" />
+                            <DataGridTextColumn Header="Fmax (N)" Width="82" HeaderStyle="{StaticResource NumHeader}"
+                                                Binding="{Binding FmaxN, StringFormat=F2}" ElementStyle="{StaticResource NumCell}" />
+                            <DataGridTextColumn Header="σ (kN/m)" Width="80" HeaderStyle="{StaticResource NumHeader}"
+                                                Binding="{Binding TensileKnM, StringFormat=F3}" ElementStyle="{StaticResource NumCell}" />
+                            <DataGridTextColumn Header="ε (%)" Width="66" HeaderStyle="{StaticResource NumHeader}"
+                                                Binding="{Binding StrainPct, StringFormat=F2}" ElementStyle="{StaticResource NumCell}" />
+                            <DataGridTextColumn Header="TEA (J/m²)" Width="86" HeaderStyle="{StaticResource NumHeader}"
+                                                Binding="{Binding TeaJm2, StringFormat=F1, TargetNullValue='—'}" ElementStyle="{StaticResource NumCell}" />
+                            <DataGridTemplateColumn Header="Fim" Width="104">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Chip}" Padding="8,1"
+                                                Background="{Binding EndTone, Converter={StaticResource ToneBrush}, ConverterParameter=soft}">
+                                            <TextBlock Text="{Binding EndText}" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="{Binding EndTone, Converter={StaticResource ToneBrush}}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Perto da garra" Width="104">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox HorizontalAlignment="Center" Focusable="False"
+                                                  IsChecked="{Binding NearGrip, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  ToolTip="Ruptura a menos de 10 mm da garra: o ensaio sai da estatística" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Válido" Width="70">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Chip}" Padding="8,1"
+                                                Background="{Binding ValidTone, Converter={StaticResource ToneBrush}, ConverterParameter=soft}">
+                                            <TextBlock Text="{Binding ValidText}" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="{Binding ValidTone, Converter={StaticResource ToneBrush}}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- estado vazio -->
+                    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Visibility="{Binding HasRows, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
+                        <TextBlock Text="Nenhum ensaio nesta série" FontFamily="{StaticResource DisplayFont}" FontSize="16"
+                                   FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center"
+                                   Text="Os ensaios concluídos aparecem aqui e ficam gravados em CSV.&#x0a;Os de hoje são recarregados ao abrir o programa." />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="20,18,20,12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Curvas da série" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,2,0,0"
+                                   Text="Força × deformação de todos os ensaios; a linha selecionada fica em destaque." />
+                    </StackPanel>
+                    <ctl:CurveChart Grid.Row="1" Series="{Binding Curves}" Version="{Binding ChartVersion}"
+                                    XTitle="Deformação (%)" YTitle="Força (N)" MinX="0.5" MinY="10"
+                                    EmptyText="Sem curvas nesta série." />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ===================================================== estatística -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Estatística da série" />
+                        <TextBlock Style="{StaticResource Muted}" Text="{Binding CountText}" Margin="0,2,0,16" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Coeficiente de variação da força máxima" />
+                        <TextBlock Style="{StaticResource MetricValue}" FontSize="40" Text="{Binding CvText}"
+                                   Foreground="{Binding CvTone, Converter={StaticResource ToneBrush}}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="{Binding CvNote}" Margin="0,2,0,6" />
+
+                        <Border Style="{StaticResource Divider}" />
+
+                        <ItemsControl ItemsSource="{Binding Stats}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,14">
+                                        <TextBlock Text="{Binding Label}" FontSize="12.5" Foreground="{StaticResource InkMutedBrush}" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                            <TextBlock Text="{Binding Value}" FontFamily="{StaticResource DisplayFont}" FontSize="20"
+                                                       FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                                            <TextBlock Text="{Binding Unit}" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,3"
+                                                       VerticalAlignment="Bottom" Foreground="{StaticResource InkSubtleBrush}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{StaticResource InkSubtleBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Background="{StaticResource SurfaceBrush}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" FontSize="15" Text="Como a série é calculada" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0"
+                                   Text="Entram só os ensaios com ruptura e fora da zona da garra. Marque “Perto da garra” quando a ruptura ocorrer a menos de 10 mm dela." />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                   Text="Média ± desvio-padrão amostral (n − 1). σ = Fmax / largura; índice = σ / gramatura; ε = δ na queda / l₀; TEA = ∫F dδ / (largura · l₀)." />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                   Text="O deslocamento vem dos passos comandados (malha aberta, sem encoder): deformação e TEA são aproximadas." />
+                        <TextBlock Margin="0,12,0,0" FontSize="11.5" Foreground="{StaticResource InkSubtleBrush}" TextWrapping="Wrap"
+                                   Text="{Binding StorageText}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
