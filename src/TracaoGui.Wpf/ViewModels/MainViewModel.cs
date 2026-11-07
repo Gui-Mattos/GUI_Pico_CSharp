@@ -45,7 +45,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private DateTime _connectedUtc;
     private DateTime _lastStatusUtc;
     private int _gapMin = 40;
-    private int _gapMax = 250;
+    private int _gapMax = 210;
+    private HelloMsg? _hello;
     private bool _testActive;
     private SampleInfo? _testSample;
     private int _testGap;
@@ -73,8 +74,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _liveSeries = new ChartSeries(_livePts, LiveStroke, 2.4, LiveFill);
         LiveCurves = new List<ChartSeries> { _liveSeries };
 
-        Results = new ResultsViewModel(new ResultsCsvStore(ResultsCsvStore.DefaultFolder));
+        var (results, db) = CreateResults();
+        Results = results;
         Results.LoadToday();
+        Calibration = new CalibrationViewModel(
+            (line, ts) => _session != null && _session.SendCal(line, ts) != 0,
+            () => _session != null && _session.Send(JsonCommands.CalInfo) != 0,
+            () => Ready && State is 0 or 1 or 3 or 6 or 8 && !_st!.Moving,
+            () => Operator,
+            () => _hello?.Firmware,
+            db);
         _sampleId = SuggestNextId(Results.Rows.FirstOrDefault()?.SampleId) ?? "A-01";
 
         Inputs = new ObservableCollection<InputRow>
@@ -186,24 +195,48 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     // ======================================================================== navegação
 
-    private bool _isResultsTab;
+    // 0 = Ensaio, 1 = Resultados, 2 = Calibração. Os RadioButtons ligam um bool por guia: "true" escolhe a guia;
+    // "false" só volta ao Ensaio se for a guia atual (o WPF desmarca a antiga depois de marcar a nova).
+    private int _tab;
+
+    private void SetTab(int tab, bool value)
+    {
+        var next = value ? tab : (_tab == tab ? 0 : _tab);
+        if (next == _tab)
+        {
+            return;
+        }
+
+        if (_tab == 2)
+        {
+            Calibration.Lock();   // sair da guia Calibração pede a senha de novo
+        }
+
+        _tab = next;
+        OnPropertyChanged(nameof(IsEnsaioTab));
+        OnPropertyChanged(nameof(IsResultsTab));
+        OnPropertyChanged(nameof(IsCalibrationTab));
+    }
+
     public bool IsResultsTab
     {
-        get => _isResultsTab;
-        set
-        {
-            if (Set(ref _isResultsTab, value))
-            {
-                OnPropertyChanged(nameof(IsEnsaioTab));
-            }
-        }
+        get => _tab == 1;
+        set => SetTab(1, value);
     }
 
     public bool IsEnsaioTab
     {
-        get => !_isResultsTab;
-        set => IsResultsTab = !value;
+        get => _tab == 0;
+        set => SetTab(0, value);
     }
+
+    public bool IsCalibrationTab
+    {
+        get => _tab == 2;
+        set => SetTab(2, value);
+    }
+
+    public CalibrationViewModel Calibration { get; }
 
     public ResultsViewModel Results { get; }
 
@@ -768,6 +801,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IsSimulator = _sim != null;
         SimEmergency = false;
         IsConnected = true;
+        Calibration.IsConnected = true;
         ConnectionText = "Aguardando a Pico…";
         ConnectionTone = Tone.Accent;
         NextHint = "Aguardando o primeiro status da Pico.";
@@ -789,6 +823,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         IsConnected = false;
+        Calibration.IsConnected = false;
         IsSimulator = false;
         _simEmergency = false;
         OnPropertyChanged(nameof(SimEmergency));
@@ -831,6 +866,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ConnectionText = "Desconectado";
         ConnectionTone = Tone.Neutral;
         FirmwareText = "";
+        _hello = null;
         SamplesText = "";
         foreach (var i in Inputs ?? Enumerable.Empty<InputRow>())
         {
@@ -887,6 +923,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     break;
                 case TextLine t:
                     LastLogText = t.Text.Length > 140 ? t.Text[..140] + "…" : t.Text;
+                    Calibration.OnText(t.Text);
+                    break;
+                case CalInfoMsg ci:
+                    Calibration.OnInfo(ci);
                     break;
                 case LinkFailure lf:
                     Disconnect("Conexão perdida: " + lf.Message, Tone.Critical);
@@ -895,6 +935,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         RefreshLive();
+        Calibration.Tick(IsCalibrationTab);
         if (statusSeen)
         {
             UpdateGuidance();
@@ -903,8 +944,42 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Banco SQLite em %LOCALAPPDATA%\TracaoGui\tracao.db (v0.7.0). Na primeira vez importa os ensaios do CSV antigo
+    /// (Documentos\TracaoGui); uma vez por dia grava uma cópia fechada em Documentos\TracaoGui\backup. Se o banco não
+    /// abrir, a GUI continua gravando em CSV, como antes, e avisa.
+    /// </summary>
+    private static (ResultsViewModel, SqliteResultsStore?) CreateResults()
+    {
+        var csv = new ResultsCsvStore(ResultsCsvStore.DefaultFolder);
+        try
+        {
+            var db = new SqliteResultsStore(SqliteResultsStore.DefaultPath);
+            var imported = db.ImportCsvOnce(csv);
+            string? backupNote = null;
+            try
+            {
+                db.BackupDaily(Path.Combine(ResultsCsvStore.DefaultFolder, "backup"));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
+            {
+                backupNote = " · cópia de segurança falhou: " + ex.Message;
+            }
+
+            var note = "Banco: " + db.Location + (imported > 0 ? $" · {imported} ensaios importados do CSV" : "") + backupNote;
+            return (new ResultsViewModel(db, note), db);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                                       System.Data.Common.DbException or DllNotFoundException or TypeInitializationException)
+        {
+            return (new ResultsViewModel(csv, "Banco indisponível (" + ex.Message + "); gravando em CSV em " + csv.Folder), null);
+        }
+    }
+
     private void OnHello(HelloMsg h)
     {
+        _hello = h;
+        Calibration.RequestInfo(force: true);   // qual calibração vale (vai para cada ensaio no banco)
         _gapMin = h.GapMinMm > 0 ? h.GapMinMm : 40;
         _gapMax = h.GapMaxMm > 0 ? h.GapMaxMm : 250;
         OnPropertyChanged(nameof(GapInputError));
@@ -922,7 +997,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _lastRaw = s.Raw;
         if (_testActive && s.DMm is double d && s.ForceN is double f)
         {
-            _curveMm.Add(new CurvePoint(d, f));
+            _curveMm.Add(new CurvePoint(d, f, s.Raw, s.TimeUs));
             var strain = _testGap > 0 ? d / _testGap * 100.0 : d;
             _livePts.Add(new Point(strain, f));
             _liveD = d;
@@ -939,6 +1014,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void OnStatus(StatusMsg st)
     {
+        if (_st == null)
+        {
+            // primeiro status depois de conectar: a caixa mostra a abertura que está gravada na Pico (v0.6.1)
+            GapInput = st.GapSetMm.ToString(CultureInfo.InvariantCulture);
+        }
+
         _st = st;
         _lastStatusUtc = DateTime.UtcNow;
         if (st.State != State)
@@ -1041,6 +1122,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IsResultsTab = false;
     }
 
+    private static readonly string GuiVersion =
+        typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "?";
+
     private void OnResult(ResultMsg r)
     {
         _finalTestMs = r.DurationMs;
@@ -1048,7 +1132,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var sample = _testSample ?? CurrentSample() ?? new SampleInfo(Operator, SampleId, Material, Direction, 15, null, null);
         var now = DateTime.Now;
         var ts = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, now.Kind);
-        var rec = TestRecord.FromResult(Results.NextNumber, ts, sample, r, _curveMm.ToList());
+        var meta = new TestMeta(_hello?.Firmware, GuiVersion, _hello?.CapacityG, _hello?.Sps, _st?.TareN,
+            Calibration.CurrentNumber);
+        var rec = TestRecord.FromResult(Results.NextNumber, ts, sample, r, _curveMm.ToList(), meta);
         var saved = Results.Add(rec, out var err);
         _testSample = null;
 
@@ -1074,6 +1160,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void OnAck(AckMsg a)
     {
+        Calibration.OnAck(a);
+        if (a.Command == "cal")
+        {
+            return;   // as respostas da calibração aparecem no log da guia Calibração
+        }
+
         if (!a.Ok)
         {
             ShowToast($"Comando \"{CommandLabel(a.Command)}\" recusado: {AckReasons.Describe(a.Why)}.", Tone.Warn);
@@ -1089,7 +1181,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         else if (a.Command == "gap")
         {
-            ShowToast("Abertura de ensaio definida. Ela vale no próximo \"Ir à abertura\", \"Referenciar\" ou \"Retornar\".",
+            ShowToast("Abertura de ensaio definida e gravada na Pico (volta ao religar). Vale no próximo \"Ir à abertura\", \"Referenciar\" ou \"Retornar\".",
                 Tone.Accent);
         }
     }
@@ -1350,6 +1442,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         "open" => "Abrir garras",
         "ack" => "Reconhecer falha",
         "jog" => "Jog",
+        "cal" => "Calibração",
         "tare" => "Tara",
         _ => c,
     };

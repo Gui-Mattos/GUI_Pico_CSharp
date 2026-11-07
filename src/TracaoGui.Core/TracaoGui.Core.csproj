@@ -6,11 +6,13 @@
     <Nullable>enable</Nullable>
     <RootNamespace>TracaoGui.Core</RootNamespace>
     <!-- Protocol/ e Results/ (protocolo JSON v1, resultados) entram pelo glob padrão de *.cs -->
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+    <!-- banco dos ensaios (Results/SqliteResultsStore.cs; só Results/SqliteConnections.cs usa o pacote direto) -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
   </ItemGroup>
 
 </Project>

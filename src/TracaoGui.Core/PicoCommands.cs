@@ -14,7 +14,7 @@ public enum JogDirection
 public static class PicoCommands
 {
     public const int GapMinMm = 40;
-    public const int GapMaxMm = 250;
+    public const int GapMaxMm = 210;   // firmware v0.6.1: 250 mm no sensor - 30 mm de curso - 10 mm de margem
     public const int JogMinMmMin = 1;
     public const int JogMaxMmMin = 300;
 

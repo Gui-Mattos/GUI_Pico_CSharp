@@ -429,7 +429,7 @@ namespace TracaoGui.App
             // nudGap
             // 
             nudGap.Location = new Point(110, 134);
-            nudGap.Maximum = new decimal(new int[] { 250, 0, 0, 0 });
+            nudGap.Maximum = new decimal(new int[] { 210, 0, 0, 0 });
             nudGap.Minimum = new decimal(new int[] { 40, 0, 0, 0 });
             nudGap.Name = "nudGap";
             nudGap.Size = new Size(64, 23);

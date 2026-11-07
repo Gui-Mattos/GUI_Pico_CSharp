@@ -77,6 +77,9 @@ public sealed class ProtocolSession : IDisposable
 
     public uint SendGap(int mm) => SendRaw(id => JsonCommands.Gap(id, mm));
 
+    /// <summary>Comando do CLI de calibração pela USB (firmware v0.6.2). A resposta em texto chega por TextLineReceived.</summary>
+    public uint SendCal(string line, long? unixTs = null) => SendRaw(id => JsonCommands.Cal(id, line, unixTs));
+
     /// <summary>Inicia ou troca o sentido do jog. A renovação a cada 200 ms fica a cargo da sessão.</summary>
     public void StartJog(int direction, double mmPerMin)
     {

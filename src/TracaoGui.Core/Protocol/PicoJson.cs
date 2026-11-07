@@ -45,6 +45,32 @@ public sealed record ResultMsg(uint Ms, string End, double FmaxN, double XFmaxMm
     public bool Ruptured => End == "ruptura";
 }
 
+/// <summary>Estado da calibração da célula (resposta a cal_info e a cada comando "cal"), firmware v0.6.2.</summary>
+public sealed record CalInfoMsg(
+    int CapacityG,
+    int Sps,
+    bool Valid,
+    int MassG,
+    int ZeroRaw,
+    int SpanRaw,
+    double CountsPerKgf,
+    double TareN,
+    bool Stored,
+    bool Unsaved,
+    uint Count,
+    IReadOnlyList<uint> Timestamps,
+    string? Busy,
+    int Progress,
+    int Of,
+    bool MassSet,
+    int MassSelectedG,
+    bool ZeroDone) : PicoJsonMessage
+{
+    /// <summary>Data/hora local da calibração i (0 = a mais recente); null se não há ou se foi gravada sem data.</summary>
+    public DateTime? When(int i) =>
+        i < Timestamps.Count && Timestamps[i] != 0 ? DateTimeOffset.FromUnixTimeSeconds(Timestamps[i]).LocalDateTime : null;
+}
+
 public sealed record AckMsg(uint Id, string Command, bool Ok, int Result, string? Why) : PicoJsonMessage;
 
 public static class PicoJsonParser
@@ -78,6 +104,7 @@ public static class PicoJsonParser
                 },
                 "res" => new ResultMsg(U32(r, "ms"), Str(r, "end") ?? "?", Dbl(r, "fmax") ?? 0, Dbl(r, "x_fmax") ?? 0,
                     Dbl(r, "x_drop") ?? 0, Dbl(r, "travel") ?? 0, U32(r, "dur_ms"), I32(r, "gap")),
+                "cal" => ParseCal(r),
                 "ack" => new AckMsg(U32(r, "id"), Str(r, "c") ?? "?", Bool(r, "ok"), I32(r, "res"), Str(r, "why")),
                 "hello" => new HelloMsg(I32(r, "proto"), Str(r, "dev") ?? "?", Str(r, "fw") ?? "?", I32(r, "cap_g"),
                     I32(r, "sps"), I32(r, "steps_mm"), I32(r, "ref_open_mm"), I32(r, "gap_min"), I32(r, "gap_max")),
@@ -88,6 +115,22 @@ public static class PicoJsonParser
         {
             return null;
         }
+    }
+
+    private static CalInfoMsg ParseCal(JsonElement r)
+    {
+        var ts = new List<uint>();
+        if (r.TryGetProperty("ts", out var a) && a.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var e in a.EnumerateArray())
+            {
+                ts.Add(e.ValueKind == JsonValueKind.Number && e.TryGetUInt32(out var v) ? v : 0u);
+            }
+        }
+
+        return new CalInfoMsg(I32(r, "cap_g"), I32(r, "sps"), Bool(r, "valid"), I32(r, "mass_g"), I32(r, "zero"),
+            I32(r, "span"), Dbl(r, "cpk") ?? 0, Dbl(r, "tare") ?? 0, Bool(r, "stored"), Bool(r, "unsaved"), U32(r, "n"), ts,
+            Str(r, "busy"), I32(r, "prog"), I32(r, "of"), Bool(r, "mass_set"), I32(r, "mass_sel_g"), Bool(r, "zero_ok"));
     }
 
     private static StatusMsg ParseStatus(JsonElement r)
@@ -141,6 +184,15 @@ public static class JsonCommands
     public const string Status = "status";
     public const string JogStop = "jog_stop";
     public const string Tare = "tare";
+    public const string CalInfo = "cal_info";
+
+    /// <summary>Linha do CLI de calibração (só show, cap, rate, tare, cal ...). <paramref name="unixTs"/> vai no "cal save".</summary>
+    public static string Cal(uint id, string line, long? unixTs = null)
+    {
+        var esc = line.Replace("\\", "").Replace("\"", "");
+        var ts = unixTs is long t ? $",\"ts\":{t}" : "";
+        return $"{{\"t\":\"cmd\",\"id\":{id},\"c\":\"cal\",\"line\":\"{esc}\"{ts}}}";
+    }
 
     public static string Command(uint id, string c) => $"{{\"t\":\"cmd\",\"id\":{id},\"c\":\"{c}\"}}";
 
@@ -186,7 +238,9 @@ public static class AckReasons
         "ocupado" or "carro_ocupado" => "carro ocupado",
         "linha_longa" => "linha longa demais",
         "json_invalido" => "mensagem mal formada",
-        "comando_desconhecido" => "comando desconhecido pelo firmware (grave a v0.6.0 ou posterior)",
+        "comando_desconhecido" => "comando desconhecido pelo firmware (grave a versão mais nova)",
+        "comando_de_calibracao_invalido" => "comando de calibração inválido",
+        "linha_invalida" => "comando de calibração vazio ou longo demais",
         "garras_fechadas" => "abra as garras antes (não se tara com a amostra presa)",
         "sem_calibracao" => "a célula de carga não está calibrada",
         "celula_sem_leitura" => "a célula de carga está sem leitura válida",

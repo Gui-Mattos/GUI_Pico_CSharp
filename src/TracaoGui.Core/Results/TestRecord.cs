@@ -12,8 +12,29 @@ public sealed record SampleInfo(
     double? GrammageGm2,
     double? ThicknessUm);
 
-/// <summary>Um ponto da curva: deslocamento desde o início do ensaio (mm) e força (N).</summary>
-public readonly record struct CurvePoint(double DMm, double ForceN);
+/// <summary>
+/// Um ponto da curva: deslocamento desde o início do ensaio (mm) e força filtrada (N). Opcionais (banco SQLite): leitura
+/// bruta do HX711 (contagens) e carimbo de tempo da amostra na Pico (us desde o boot).
+/// </summary>
+public readonly record struct CurvePoint(double DMm, double ForceN, int? Raw = null, ulong? TimeUs = null);
+
+/// <summary>Rastreabilidade do ensaio: versões e configuração da Pico no momento do ensaio.</summary>
+public sealed record TestMeta(string? Firmware, string? Gui, int? CellCapacityG, int? Sps, double? TareN,
+    uint? CalibrationNumber = null);
+
+/// <summary>Uma calibração gravada na Pico (guia Calibração), para o histórico no banco.</summary>
+public sealed record CalibrationRecord(
+    uint Number,
+    DateTime? PicoTime,
+    DateTime RecordedAt,
+    string Operator,
+    int MassG,
+    int ZeroRaw,
+    int SpanRaw,
+    double CountsPerKgf,
+    int CapacityG,
+    int Sps,
+    string? Firmware);
 
 /// <summary>
 /// Um ensaio concluído: dados da amostra, resultado do firmware e grandezas calculadas pela ABNT NBR NM ISO 1924-2.
@@ -32,6 +53,10 @@ public sealed class TestRecord
     public double TravelMm { get; init; }
     public double DurationS { get; init; }
     public IReadOnlyList<CurvePoint> Curve { get; init; } = Array.Empty<CurvePoint>();
+    public TestMeta? Meta { get; init; }
+
+    /// <summary>Chave no banco (null antes de gravar ou se veio do CSV).</summary>
+    public long? StoreId { get; set; }
 
     /// <summary>Marcado pelo operador: ruptura a menos de 10 mm da garra (a norma manda descartar).</summary>
     public bool NearGrip { get; set; }
@@ -54,7 +79,7 @@ public sealed class TestRecord
     public double? TeaJm2 => TensileCalc.Tea(Curve, XDropMm, Sample.WidthMm, GapMm);
 
     public static TestRecord FromResult(int number, DateTime timestamp, SampleInfo sample, ResultMsg r,
-        IReadOnlyList<CurvePoint> curve) => new()
+        IReadOnlyList<CurvePoint> curve, TestMeta? meta = null) => new()
     {
         Number = number,
         Timestamp = timestamp,
@@ -67,6 +92,7 @@ public sealed class TestRecord
         TravelMm = r.TravelMm,
         DurationS = r.DurationMs / 1000.0,
         Curve = curve,
+        Meta = meta,
     };
 }
 

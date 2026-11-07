@@ -6,9 +6,10 @@ namespace TracaoGui.Core.Results;
 /// <summary>
 /// Guarda os ensaios em CSV (separador ';' e vírgula decimal, abre direto no Excel em português).
 /// Um arquivo de resultados (ensaios.csv) e uma curva por ensaio (curvas/AAAAMMDD-HHMMSS_amostra.csv).
-/// Passo provisório: o banco SQLite do cronograma (semana S3) substitui este armazenamento.
+/// Desde 07/11/2026 o armazenamento principal é o banco SQLite (SqliteResultsStore); este formato continua para a
+/// exportação e para importar os ensaios gravados antes do banco.
 /// </summary>
-public sealed class ResultsCsvStore
+public sealed class ResultsCsvStore : IResultsStore
 {
     private static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
 
@@ -23,6 +24,7 @@ public sealed class ResultsCsvStore
 
     public string Folder { get; }
     public string ResultsPath => Path.Combine(Folder, "ensaios.csv");
+    public string Location => ResultsPath;
     public string CurvesFolder => Path.Combine(Folder, "curvas");
 
     public static string DefaultFolder =>

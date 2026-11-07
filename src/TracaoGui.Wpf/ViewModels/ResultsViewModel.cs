@@ -77,7 +77,7 @@ public sealed class ResultsViewModel : ObservableObject
     private static readonly Brush OverlayBrush = Frozen(Color.FromArgb(0x55, 0x16, 0x37, 0x69));
     private static readonly Brush HighlightBrush = Frozen(Color.FromRgb(0x16, 0x37, 0x69));
 
-    private readonly ResultsCsvStore _store;
+    private readonly IResultsStore _store;
     private ResultRow? _selected;
     private int _chartVersion;
     private string _countText = "Nenhum ensaio";
@@ -86,13 +86,13 @@ public sealed class ResultsViewModel : ObservableObject
     private string _cvNote = "Mínimo de 2 ensaios válidos.";
     private string _storageText = "";
 
-    public ResultsViewModel(ResultsCsvStore store)
+    public ResultsViewModel(IResultsStore store, string? storageNote = null)
     {
         _store = store;
         ExportCommand = new RelayCommand(Export, () => Rows.Count > 0);
         NewSeriesCommand = new RelayCommand(NewSeries, () => Rows.Count > 0);
         OpenFolderCommand = new RelayCommand(OpenFolder);
-        StorageText = "Gravando em " + store.Folder;
+        StorageText = storageNote ?? "Gravando em " + store.Location;
     }
 
     /// <summary>Mais recente primeiro.</summary>
@@ -168,16 +168,16 @@ public sealed class ResultsViewModel : ObservableObject
                 Insert(new ResultRow(r));
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
         {
-            StorageText = "Não foi possível ler " + _store.ResultsPath + ": " + ex.Message;
+            StorageText = "Não foi possível ler " + _store.Location + ": " + ex.Message;
         }
 
         Selected = Rows.FirstOrDefault();
         Refresh();
     }
 
-    /// <summary>Acrescenta um ensaio recém-concluído e grava no CSV. Devolve false se a gravação falhou.</summary>
+    /// <summary>Acrescenta um ensaio recém-concluído e grava no banco. Devolve false se a gravação falhou.</summary>
     public bool Add(TestRecord record, out string? error)
     {
         var row = new ResultRow(record);
@@ -190,10 +190,10 @@ public sealed class ResultsViewModel : ObservableObject
             error = null;
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
         {
             error = ex.Message;
-            StorageText = "Falha ao gravar em " + _store.ResultsPath + ": " + ex.Message;
+            StorageText = "Falha ao gravar em " + _store.Location + ": " + ex.Message;
             return false;
         }
     }
@@ -212,9 +212,9 @@ public sealed class ResultsViewModel : ObservableObject
         {
             _store.UpdateFlags(row.Record);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
         {
-            StorageText = "Falha ao atualizar o CSV: " + ex.Message;
+            StorageText = "Falha ao atualizar a marcação no banco: " + ex.Message;
         }
 
         Refresh();
@@ -309,7 +309,7 @@ public sealed class ResultsViewModel : ObservableObject
         {
             ResultsCsvStore.Export(dlg.FileName, Rows.Reverse().Select(r => r.Record));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
         {
             MessageBox.Show("Não foi possível exportar: " + ex.Message, "Exportar", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -318,7 +318,7 @@ public sealed class ResultsViewModel : ObservableObject
     private void NewSeries()
     {
         var ok = MessageBox.Show(
-            "Começar uma nova série? A lista e a estatística são zeradas na tela; os arquivos gravados continuam na pasta.",
+            "Começar uma nova série? A lista e a estatística são zeradas na tela; os ensaios gravados continuam no banco.",
             "Nova série", MessageBoxButton.OKCancel, MessageBoxImage.Question);
         if (ok != MessageBoxResult.OK)
         {

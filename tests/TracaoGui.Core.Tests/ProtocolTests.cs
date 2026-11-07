@@ -269,6 +269,66 @@ public class SimulatorFlowTests
     }
 
     [Fact]
+    public void CalInfo_ParseAndCommand()
+    {
+        var m = Assert.IsType<CalInfoMsg>(PicoJsonParser.Parse(
+            "{\"t\":\"cal\",\"cap_g\":36000,\"sps\":80,\"valid\":true,\"mass_g\":20000,\"zero\":-33670,\"span\":8300000," +
+            "\"cpk\":416683.5,\"tare\":0.000,\"stored\":true,\"unsaved\":false,\"n\":4,\"ts\":[1794000000,0,1793000000]," +
+            "\"busy\":\"zero\",\"prog\":80,\"of\":160,\"mass_set\":true,\"mass_sel_g\":20000,\"zero_ok\":false}"));
+        Assert.Equal(4u, m.Count);
+        Assert.Equal("zero", m.Busy);
+        Assert.Equal(-33670, m.ZeroRaw);
+        Assert.Equal(416683.5, m.CountsPerKgf, 6);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1794000000).LocalDateTime, m.When(0));
+        Assert.Null(m.When(1));                                 // gravada sem data
+        Assert.NotNull(m.When(2));
+        Assert.Null(m.When(3));
+        var idle = Assert.IsType<CalInfoMsg>(PicoJsonParser.Parse("{\"t\":\"cal\",\"busy\":null,\"ts\":[0,0,0]}"));
+        Assert.Null(idle.Busy);
+        Assert.Equal("{\"t\":\"cmd\",\"id\":7,\"c\":\"cal\",\"line\":\"cal save\",\"ts\":1794000000}",
+            JsonCommands.Cal(7, "cal save", 1794000000));
+        Assert.Equal("{\"t\":\"cmd\",\"id\":8,\"c\":\"cal\",\"line\":\"cal mass 20kg\"}", JsonCommands.Cal(8, "cal mass \"20kg"));
+    }
+
+    [Fact]
+    public void Simulator_Calibration_CountsAndDates()
+    {
+        using var session = new ProtocolSession(new SimulatedPicoLink(seed: 4));
+        CalInfoMsg? cal = null;
+        StatusMsg? last = null;
+        var text = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        session.MessageReceived += m =>
+        {
+            if (m is CalInfoMsg c) cal = c;
+            if (m is StatusMsg s) last = s;
+        };
+        session.TextLineReceived += t => text.Enqueue(t);
+        session.Open(SimulatedPicoLink.PortName);
+        Assert.True(WaitFor(() => last?.State == 1, 3000));
+        session.Send(JsonCommands.CalInfo);
+        Assert.True(WaitFor(() => cal != null, 1000));
+        var before = cal!.Count;
+
+        session.SendCal("cal zero");                            // sem massa: recusado em texto
+        Assert.True(WaitFor(() => text.Any(t => t.Contains("escolha a massa")), 1000));
+        session.SendCal("cal mass 20kg");
+        Assert.True(WaitFor(() => cal is { MassSet: true, MassSelectedG: 20000 }, 1000));
+        session.SendCal("cal zero");
+        Assert.True(WaitFor(() => cal?.Busy == "zero", 1000));
+        Assert.True(WaitFor(() => cal is { Busy: null, ZeroDone: true }, 4000));
+        session.SendCal("cal span");
+        Assert.True(WaitFor(() => cal is { Busy: null, Unsaved: true }, 5000), "calibrado");
+        Assert.InRange(cal!.CountsPerKgf, 41000, 42600);        // ~41782 contagens/kgf do simulador
+        var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        session.SendCal("cal save", ts);
+        Assert.True(WaitFor(() => cal is { Unsaved: false } && cal.Count == before + 1, 1000), "gravado");
+        Assert.Equal((uint)ts, cal!.Timestamps[0]);
+        Assert.True(WaitFor(() => text.Any(t => t.Contains($"calibracao numero {before + 1}")), 1000));
+        session.SendCal("mov 100");                             // bancada: recusado pelo ack
+        session.Close();
+    }
+
+    [Fact]
     public void Emergency_LatchesFault_AckNeedsCauseRemoved()
     {
         var sim = new SimulatedPicoLink(seed: 2);

@@ -28,9 +28,9 @@ public class PicoCommandsTests
     {
         Assert.Equal("gap 100", PicoCommands.SetGap(100));
         Assert.Equal("gap 40", PicoCommands.SetGap(40));
-        Assert.Equal("gap 250", PicoCommands.SetGap(250));
+        Assert.Equal("gap 210", PicoCommands.SetGap(210));
         Assert.Throws<ArgumentOutOfRangeException>(() => PicoCommands.SetGap(39));
-        Assert.Throws<ArgumentOutOfRangeException>(() => PicoCommands.SetGap(251));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PicoCommands.SetGap(211));
     }
 
     [Theory]

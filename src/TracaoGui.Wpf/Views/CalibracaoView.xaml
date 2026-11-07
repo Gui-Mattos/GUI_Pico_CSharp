@@ -1,0 +1,245 @@
+<UserControl x:Class="TracaoGui.Wpf.Views.CalibracaoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:TracaoGui.Wpf.Converters">
+
+    <UserControl.Resources>
+        <conv:ToneBrushConverter x:Key="ToneBrush" />
+        <conv:BoolVisibilityConverter x:Key="BoolVis" />
+
+        <Style x:Key="StepTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="0,14,0,6" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- ===================================================== bloqueada: senha -->
+        <Border Style="{StaticResource Card}" Width="380" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Padding="28,24" Visibility="{Binding IsUnlocked, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource CardTitle}" Text="Calibração da célula de carga" />
+                <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,16" TextWrapping="Wrap"
+                           Text="Área restrita. Digite a senha para acessar os comandos de calibração." />
+                <TextBlock Style="{StaticResource FieldLabel}" Text="Senha" />
+                <PasswordBox x:Name="PasswordInput" Margin="0,4,0,0" Height="34" FontSize="15" Padding="8,4"
+                             VerticalContentAlignment="Center" KeyDown="PasswordInput_KeyDown" />
+                <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{StaticResource CriticalBrush}" Text="{Binding PasswordError}" />
+                <Button Style="{StaticResource PrimaryButton}" Margin="0,12,0,0" HorizontalAlignment="Stretch"
+                        Content="Desbloquear" Click="Unlock_Click" />
+            </StackPanel>
+        </Border>
+
+        <!-- ===================================================== desbloqueada -->
+        <Grid Visibility="{Binding IsUnlocked, Converter={StaticResource BoolVis}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="360" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ========== passos -->
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Bloquear"
+                                    Command="{Binding LockCommand}" />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Calibrar" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="8" Background="{StaticResource AccentSoftBrush}">
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource AccentBrush}" Text="{Binding StepHint}" />
+                        </Border>
+
+                        <TextBlock Style="{StaticResource StepTitle}" Text="Célula" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Margin="0" Text="{Binding CapacityInput, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Capacidade nominal da célula (célula do projeto: 36 kg)" />
+                            <TextBlock Grid.Column="1" Text="kg" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{StaticResource InkSubtleBrush}" />
+                            <Button Grid.Column="3" Style="{StaticResource SecondaryButton}" Content="Capacidade"
+                                    Command="{Binding ApplyCapacityCommand}" />
+                        </Grid>
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Margin="0" ItemsSource="{Binding Rates}" SelectedItem="{Binding RateInput, Mode=TwoWay}"
+                                      ItemStringFormat="{}{0} SPS" />
+                            <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="Taxa"
+                                    Command="{Binding ApplyRateCommand}" />
+                        </Grid>
+
+                        <TextBlock Style="{StaticResource StepTitle}" Text="1 · Massa de calibração" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Margin="0" Text="{Binding MassInput, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Só as massas acrescentadas (o porta-pesos entra no zero). Mínimo: 10 % da capacidade." />
+                            <TextBlock Grid.Column="1" Text="kg" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{StaticResource InkSubtleBrush}" />
+                            <Button Grid.Column="3" Style="{StaticResource SecondaryButton}" Content="Definir"
+                                    Command="{Binding SetMassCommand}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Text="{Binding MassSelectedText}" />
+
+                        <TextBlock Style="{StaticResource StepTitle}" Text="2 · Zero (só o porta-pesos)" />
+                        <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Content="Capturar zero"
+                                Command="{Binding ZeroCommand}" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Text="{Binding ZeroDoneText}" />
+
+                        <TextBlock Style="{StaticResource StepTitle}" Text="3 · Massa pendurada" />
+                        <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Content="Capturar massa"
+                                Command="{Binding SpanCommand}" />
+
+                        <TextBlock Margin="0,12,0,4" Text="{Binding CaptureText}" Foreground="{StaticResource AccentBrush}" />
+                        <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding CaptureProgress}" />
+                        <Button Margin="0,8,0,0" Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
+                                Content="Cancelar captura" Command="{Binding AbortCommand}" />
+
+                        <TextBlock Style="{StaticResource StepTitle}" Text="4 · Gravar" />
+                        <Border Margin="0,0,0,8" Padding="10,8" CornerRadius="8" Background="{StaticResource WarnSoftBrush}"
+                                Visibility="{Binding UnsavedVisible, Converter={StaticResource BoolVis}}">
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource WarnBrush}"
+                                       Text="Calibração nova em uso, ainda não gravada. Sem gravar, ela se perde ao religar a Pico." />
+                        </Border>
+                        <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch" Content="Gravar na Pico"
+                                Command="{Binding SaveCommand}"
+                                ToolTip="Grava a calibração (com a data e a hora deste PC) na flash da Pico" />
+
+                        <TextBlock Style="{StaticResource StepTitle}" Text="Outros" />
+                        <UniformGrid Columns="2">
+                            <Button Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Content="Tara" Command="{Binding TareCommand}" />
+                            <Button Style="{StaticResource SecondaryButton}" Margin="4,0,0,0" Content="Mostrar (show)"
+                                    Command="{Binding ShowCommand}" />
+                        </UniformGrid>
+                        <Button Style="{StaticResource DangerButton}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
+                                Content="Apagar calibração…" Command="{Binding EraseCommand}" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                   Text="Comandos só com a máquina parada e fora de ensaio. Monte o cabo e a polia alinhados com o eixo de tração; a massa puxa no mesmo sentido do ensaio." />
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+
+            <!-- ========== estado e histórico -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16" Padding="20,16">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Leitura agora" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource MetricValue}"
+                                           Text="{Binding DataContext.ForceText, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                <TextBlock Style="{StaticResource MetricUnit}" Text="N" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Muted}" FontFamily="{StaticResource MonoFont}"
+                                       Text="{Binding DataContext.RawText, RelativeSource={RelativeSource AncestorType=Window}, StringFormat='bruto: {0} contagens'}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Calibração na Pico" Margin="0,0,0,10" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="28" />
+                                    <RowDefinition Height="28" />
+                                    <RowDefinition Height="28" />
+                                    <RowDefinition Height="28" />
+                                    <RowDefinition Height="28" />
+                                    <RowDefinition Height="28" />
+                                    <RowDefinition Height="28" />
+                                    <RowDefinition Height="28" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Style="{StaticResource RowLabel}" Text="Estado" />
+                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Ellipse Width="8" Height="8" Margin="0,0,7,0" VerticalAlignment="Center"
+                                             Fill="{Binding CalibratedTone, Converter={StaticResource ToneBrush}}" />
+                                    <TextBlock Style="{StaticResource RowValue}" Text="{Binding CalibratedText}" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" Style="{StaticResource RowLabel}" Text="Capacidade" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource RowValue}" Text="{Binding CapacityText}" />
+                                <TextBlock Grid.Row="2" Style="{StaticResource RowLabel}" Text="Taxa" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource RowValue}" Text="{Binding RateText}" />
+                                <TextBlock Grid.Row="3" Style="{StaticResource RowLabel}" Text="Massa usada" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource RowValue}" Text="{Binding MassText}" />
+                                <TextBlock Grid.Row="4" Style="{StaticResource RowLabel}" Text="Zero" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource RowValue}" Text="{Binding ZeroText}"
+                                           FontFamily="{StaticResource MonoFont}" />
+                                <TextBlock Grid.Row="5" Style="{StaticResource RowLabel}" Text="Span" />
+                                <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource RowValue}" Text="{Binding SpanText}"
+                                           FontFamily="{StaticResource MonoFont}" />
+                                <TextBlock Grid.Row="6" Style="{StaticResource RowLabel}" Text="Contagens por kgf" />
+                                <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource RowValue}" Text="{Binding CpkText}"
+                                           FontFamily="{StaticResource MonoFont}" />
+                                <TextBlock Grid.Row="7" Style="{StaticResource RowLabel}" Text="Tara" />
+                                <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource RowValue}" Text="{Binding TareText}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Histórico de calibrações" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,2,0,12" TextWrapping="Wrap"
+                                       Text="Gravado na Pico: acompanha o aparelho, em qualquer PC." />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Calibrações realizadas" />
+                            <TextBlock Style="{StaticResource MetricValue}" Text="{Binding CountText}" Margin="0,0,0,10" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Últimas três" />
+                            <TextBlock Margin="0,4,0,0" Text="{Binding Last1}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,4,0,0" Text="{Binding Last2}" />
+                            <TextBlock Margin="0,4,0,0" Text="{Binding Last3}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ========== respostas da Pico -->
+            <Border Grid.Column="4" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Limpar"
+                                Command="{Binding ClearLogCommand}" />
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Respostas da Pico" />
+                            <TextBlock Style="{StaticResource Muted}" Text="Só os comandos e respostas; a telemetria fica de fora." />
+                        </StackPanel>
+                    </DockPanel>
+                    <ListBox x:Name="LogList" Grid.Row="1" ItemsSource="{Binding Log}" BorderThickness="0"
+                             Background="Transparent" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

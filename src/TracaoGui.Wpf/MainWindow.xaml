@@ -73,6 +73,9 @@
                                 </Border>
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton Style="{StaticResource Segment}" GroupName="tabs" Content="Calibração"
+                                     IsChecked="{Binding IsCalibrationTab, Mode=TwoWay}"
+                                     ToolTip="Calibração da célula de carga (protegida por senha)" />
                     </StackPanel>
                 </Border>
 
@@ -135,6 +138,8 @@
         <!-- ================= conteúdo ================= -->
         <Grid Grid.Row="2" Margin="24,20,24,4">
             <views:EnsaioView Visibility="{Binding IsEnsaioTab, Converter={StaticResource BoolVis}}" />
+            <views:CalibracaoView DataContext="{Binding Calibration}"
+                                  Visibility="{Binding DataContext.IsCalibrationTab, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVis}}" />
             <views:ResultadosView DataContext="{Binding Results}"
                                   Visibility="{Binding DataContext.IsResultsTab, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolVis}}" />
 
